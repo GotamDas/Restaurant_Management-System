@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="data">
+    <title>Restaurant Management System</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f4f4f4;
+        }
+        .box{
+            background: #fff;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 10px;
+            input, button {
+                padding: 10px;
+                margin: 5px 0;
+                width: 100%;
+                border: 1px solid #ccc;
+                border-radius: 5px;
+            }
+            button {
+                background: #ff6600;
+                color: #fff;
+                border: none;
+                cursor: pointer;
+                border-radius: 5px;
+            }
+            button:hover {
+                background: #e65c00;
+            }
+        }
+    </style>
+    </head>
+<body>
+    <h1>Restaurant Management System</h1>
+    <!-- 1. Menus Add-->
+    <div class="box">
+        <h2>Add Menu Item</h2>
+        <input id="menuName" placeholder="Name- e.g Biryani">
+        <input id="menuPrice" type="number" placeholder="Price">
+        <input id="menuCategory" placeholder="Category - e.g Fast Food">
+        <input id="menuStock" type="number" placeholder="Stock">
+        <button id="menuBtn" onclick="addMenu()">Add Menu</button>
+        <!-- <button onclick="addMenu()">Add Menu</button> -->
+</div>
+<!-- 2. Menu List -->
+ <div class="box">
+    <h2>Menu List</h2>
+    <button onclick="loadMenu()">Refresh Menu</button>
+    <div id="menuList"></div>
+ </div>
+ <!-- 3. Table Reservation -->
+  <div class="box">
+    <h2>Table Reservation</h2>
+    <input id="tableNumber" type="number" placeholder="Table Number">
+    <button onclick="reserveTable()">Reserve Table</button>
+    <p id="tableMsg"></p>
+  </div>
+  <!-- Table Reservations -->
+  <div class="box">
+    <h2> Reserved Tables</h2>
+    <button onclick="loadTables()">Refresh Tables</button>
+    <div id="tableList"></div>
+  </div>
+  <!-- 4. ORDER -->
+   <div class="box">
+    <h2>Place Order</h2>
+    <input id="CustomerName" placeholder="Customer Name">
+    <input id="orderItems" placeholder="Items - e.g Biryani, Coke">
+    <input id="orderTable" type="number" placeholder="Table Number">
+    <input id="orderPrice" type="number" placeholder="Total Price">
+    <button onclick="placeOrder()">Place Order</button>
+   </div>
+    <div class="box">
+        <h2>All Orders</h2>
+        <button onclick="loadOrders()">Refresh Orders</button>
+        <button onclick="clearAllOrders()" style="background: red;">Delete All Orders</button>
+        <div id="orderList"></div>
+    </div>
+    <div class="box">
+        <h2>Add Inventory</h2>
+        <input id="invName" placeholder="Item Name - e.g Cheese">
+        <input id="invQty" type="number" placeholder="Quantity">
+        <input id="invMin" type="number" placeholder="Min Stock - e.g 5">
+        <button onclick="addInventory()">Add Inventory</button>
+    </div>
+    <div class="box">
+        <h2>Inventory List + Low Stock</h2>
+        <button onclick="loadInventory()">Refresh Inventory</button>
+        <button onclick="loadLowStock()" style="background: #ff9900;">Click Low Stock</button>
+        <div id="invList"></div>
+    </div>
+</body>
+<script>
+    let editingId = null;
+    function editMenu(id, name, price, category, stock) {
+    editingId = id;
+    document.getElementById('menuName').value = name;
+    document.getElementById('menuPrice').value = price;
+    document.getElementById('menuCategory').value = category;
+    document.getElementById('menuStock').value = stock;
+    document.getElementById('menuBtn').innerText = 'Update Menu';
+}
+    const API = 'http://localhost:5000/api';
+    async function addMenu() {
+        const data = {
+        name: document.getElementById('menuName').value,
+        price: document.getElementById('menuPrice').value,
+        category: document.getElementById('menuCategory').value,
+        stock: document.getElementById('menuStock').value
+        };
+        if (editingId) {
+            await fetch(API + '/menu/' + editingId, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            alert('Menu item updated successfully!');
+            editingId = null;
+            document.getElementById('menuBtn').innerText = 'Add Menu';
+        } else {
+                await fetch(API + '/menu', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+        alert('Menu item added successfully!');
+        }
+        loadMenu();
+    }
+    async function loadMenu() {
+        const response = await fetch(API + '/menu?t=' + Date.now());
+        const menuItems = await response.json();
+        document.getElementById('menuList').innerHTML = menuItems.map(item => `<p>🍔${item.name} - Rs.${item.price} - ${item.category} - Stock: ${item.stock} <button onclick="editMenu('${item._id}', '${item.name}', ${item.price}, '${item.category}', ${item.stock})">Edit</button>
+            <button onclick="deleteMenu('${item._id}')">Delete</button></p>`).join('');
+    }
+    async function deleteMenu(id) {
+        if(confirm('Are you sure you want to delete this menu item?')) {
+        await fetch(API + '/menu/' + id, { method: 'DELETE' });
+        alert('Menu item deleted successfully!');
+        loadMenu();
+    }
+}
+    async function reserveTable() {
+        const tableNumber = document.getElementById('tableNumber').value;
+        const res = await fetch(API + '/tables/reserve', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ tableNumber })
+        });
+        const result = await res.json();
+        document.getElementById('tableMsg').innerText = result.message;
+        alert(result.message);
+        loadTables();
+    }
+    async function loadTables() {
+        const res = await fetch(API + '/tables?t=' + Date.now());
+        const tables = await res.json();
+        document.getElementById('tableList').innerHTML = tables.map(table => `<p>💺 Table ${table.tableNumber} - ${table.isAvailable ? 'Available' : 'Reserved'} <button onclick="unreserveTable('${table._id}')">Unreserve</button></p>`).join('');
+        }
+    async function unreserveTable(id) {
+            if(confirm('Are you sure you want to unreserve this table?')) {
+            await fetch(API + '/tables/' + id + '/unreserve', { method: 'PUT' });
+            alert('Table unreserved successfully!');
+            loadTables();
+            }
+        }
+    async function placeOrder() {
+        const btn = event.target;
+        if(btn.disabled) return;
+        btn.disabled = true;
+        const data = {
+            customerName: document.getElementById('CustomerName').value,
+            items: document.getElementById('orderItems').value.toString().split(',').map(s => String(s).trim()).filter(s => s !== ""),
+            tableNumber: document.getElementById('orderTable').value,
+            totalPrice: document.getElementById('orderPrice').value
+        };
+        await fetch(API + '/orders', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+        alert('Order placed successfully!');
+        loadOrders();
+        btn.disabled = false;
+        document.getElementById('CustomerName').value = "";
+        document.getElementById('orderItems').value = "";
+        document.getElementById('orderTable').value = "";
+        document.getElementById('orderPrice').value = "";
+    }
+    async function loadOrders() {
+        const response = await fetch(API + '/orders?t=' + Date.now());
+        const orders = await response.json();
+        document.getElementById('orderList').innerHTML = orders.map(order => `<p> 🧾${order.customerName} - ${order.items} - Table: ${order.tableNumber} - Rs.${order.totalPrice} - Status: ${order.status}</p>`).join('');
+    }
+    async function deleteOrder(id) {
+        if(confirm('Are you sure you want to delete this order?')) {
+            await fetch(API + '/orders/' + id, { method: 'DELETE' });
+            alert('Order deleted successfully!');
+            loadOrders();
+        }
+    }
+    async function clearAllOrders() {
+        if(confirm('Are you sure you want to delete all orders?')) {
+            await fetch(API + '/orders', { method: 'DELETE' });
+            alert('All orders deleted successfully!');
+            loadOrders();
+        }
+    }
+    async function addInventory(){
+        const data = {
+            itemName: document.getElementById('invName').value,
+            quantity: document.getElementById('invQty').value,
+            minStock: document.getElementById('invMin').value
+        };
+        await fetch(API + '/inventory', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data) 
+        });
+        alert('Inventory Added!');
+        loadInventory();
+    }
+    async function loadInventory(){
+        const res = await fetch(API + '/inventory?t=' + Date.now());
+        const list = await res.json();
+        console.log("Inventory se kya aaya:", list);
+        let html = "";
+        for(let i = 0; i < list.length; i++){
+            html += "<p>" + list[i].itemName + " - Qty: " + list[i].quantity + " - Min: " + list[i].minStock + "</p>";
+            }
+        document.getElementById('invList').innerHTML = html;
+        }
+    async function loadLowStock() {
+        const res = await fetch(API + '/inventory/low-stock');
+        const data = await res.json();
+        alert('Low Stock Items: ' + data.low.map(i => i.itemName).join(', '));
+    }
+    loadMenu();
+    loadTables();
+    loadOrders();
+</script>
+</html>
